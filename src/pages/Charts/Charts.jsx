@@ -80,6 +80,25 @@ const Chart = ({ rows, visible }) => {
   const yMaximum = Math.max(step * 4, step);
   const x = (index) => margin.left + (rows.length <= 1 ? plotWidth / 2 : (index / (rows.length - 1)) * plotWidth);
   const y = (value) => margin.top + plotHeight - (value / yMaximum) * plotHeight;
+  const labelPositions = rows.map((row) => {
+    const points = series.filter((item) => visible[item.key] && Number.isFinite(row[item.key]))
+      .map((item) => ({ key: item.key, labelY: Math.max(margin.top + 11, y(row[item.key]) - 9) }))
+      .sort((a, b) => a.labelY - b.labelY);
+    const minY = margin.top + 11;
+    const maxY = height - margin.bottom - 5;
+    points.forEach((point, index) => {
+      if (index > 0) point.labelY = Math.max(point.labelY, points[index - 1].labelY + 13);
+    });
+    if (points.length && points[points.length - 1].labelY > maxY) {
+      const shift = points[points.length - 1].labelY - maxY;
+      points.forEach((point) => { point.labelY -= shift; });
+    }
+    if (points.length && points[0].labelY < minY) {
+      const shift = minY - points[0].labelY;
+      points.forEach((point) => { point.labelY += shift; });
+    }
+    return Object.fromEntries(points.map((point) => [point.key, point.labelY]));
+  });
 
   const makePath = (key) => {
     let activeSegment = false;
@@ -113,9 +132,14 @@ const Chart = ({ rows, visible }) => {
           <g key={item.key}>
             <path d={makePath(item.key)} fill="none" stroke={item.color} strokeWidth="3" strokeLinejoin="round" strokeLinecap="round" />
             {rows.map((row, index) => Number.isFinite(row[item.key]) && (
-              <circle key={`${item.key}-${row.id}`} cx={x(index)} cy={y(row[item.key])} r="4" fill={item.color}>
+              <g key={`${item.key}-${row.id}`}>
+              <circle cx={x(index)} cy={y(row[item.key])} r="4" fill={item.color}>
                 <title>{`${item.label} · ${row.label}: ${formatMoney(row[item.key])}`}</title>
               </circle>
+              <text x={x(index)} y={labelPositions[index][item.key]} textAnchor="middle" fontSize="10" fontWeight="600" fill={item.color} stroke="#fff" strokeWidth="3" strokeLinejoin="round" paintOrder="stroke">
+                {formatMoney(row[item.key]).replace(/\u00a0/g, ' ')}
+              </text>
+              </g>
             ))}
           </g>
         ))}

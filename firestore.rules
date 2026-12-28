@@ -1,49 +1,55 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    function signedIn() {
-      return request.auth != null;
+    function signedIn() { return request.auth != null; }
+    function isSuperUser() {
+      return signedIn() && request.auth.token.email == 'randerlealt@gmail.com';
     }
-
     function isAdmin() {
       let profilePath = /databases/$(database)/documents/users/$(request.auth.uid);
-      return signedIn()
-        && exists(profilePath)
-        && (get(profilePath).data.autorization == 1
-          || get(profilePath).data.autorization == '1');
+      return signedIn() && (isSuperUser() || (exists(profilePath)
+        && (get(profilePath).data.autorization == 1 || get(profilePath).data.autorization == '1'
+          || get(profilePath).data.autorization == 3 || get(profilePath).data.autorization == '3')));
     }
-
     function isApprovedResident() {
       let profilePath = /databases/$(database)/documents/users/$(request.auth.uid);
-      return signedIn()
-        && exists(profilePath)
-        && (get(profilePath).data.autorization == 2
-          || get(profilePath).data.autorization == '2');
+      return signedIn() && exists(profilePath)
+        && (get(profilePath).data.autorization == 2 || get(profilePath).data.autorization == '2');
     }
-
+    function canManageSpecialNotice() {
+      let profilePath = /databases/$(database)/documents/users/$(request.auth.uid);
+      return signedIn() && (isSuperUser() || (exists(profilePath)
+        && (get(profilePath).data.autorization == 1 || get(profilePath).data.autorization == '1')));
+    }
     match /users/{userId} {
-      allow create: if signedIn()
-        && request.auth.uid == userId
+      allow create: if signedIn() && request.auth.uid == userId
         && request.resource.data.autorization == '0'
-        && request.resource.data.keys().hasOnly([
-          'name', 'email', 'apartment', 'autorization'
-        ])
-        && request.resource.data.name is string
-        && request.resource.data.email is string
+        && request.resource.data.keys().hasOnly(['name', 'email', 'apartment', 'autorization'])
+        && request.resource.data.name is string && request.resource.data.email is string
         && request.resource.data.apartment is string;
       allow get: if signedIn() && (request.auth.uid == userId || isAdmin());
       allow list: if isAdmin();
-      allow update, delete: if isAdmin();
+      allow update: if isSuperUser() || (isAdmin()
+        && !(resource.data.autorization in [1, '1', 3, '3'])
+        && request.resource.data.autorization in [0, '0', 2, '2']
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['autorization']));
+      allow delete: if isSuperUser();
     }
-
     match /months/{monthId} {
       allow read: if isAdmin() || isApprovedResident();
       allow create, update, delete: if isAdmin();
     }
-
     match /monthFinances/{monthId} {
       allow read: if isAdmin() || isApprovedResident();
-      allow create, update, delete: if isAdmin();
+      allow create: if isAdmin();
+      allow update: if isAdmin() && (resource.data.get('isClosed', false) != true
+        || (request.resource.data.isClosed == false
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['isClosed'])));
+      allow delete: if isAdmin() && resource.data.get('isClosed', false) != true;
+    }
+    match /specialNotices/{noticeId} {
+      allow read: if isAdmin() || isApprovedResident();
+      allow create, update, delete: if noticeId == 'current' && canManageSpecialNotice();
     }
   }
 }

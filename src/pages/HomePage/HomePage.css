@@ -1,0 +1,146 @@
+.home-page {
+  min-height: 100vh;
+  background: #f5f7f8;
+}
+
+.home-content {
+  max-width: 1180px;
+}
+
+.home-greeting {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.home-eyebrow {
+  color: #64737a;
+  font-size: .72rem;
+  font-weight: 700;
+  letter-spacing: .12em;
+}
+
+.home-greeting-mark {
+  display: grid;
+  width: 52px;
+  height: 52px;
+  flex: 0 0 52px;
+  place-items: center;
+  border: 1px solid #d5dcde;
+  border-radius: 50%;
+  color: #39545a;
+  font-family: Georgia, serif;
+  font-size: 1rem;
+  font-style: italic;
+}
+
+.home-summary-card {
+  overflow: hidden;
+  border: 1px solid #e3e8ea;
+  border-top: 3px solid #78a8a9;
+  border-radius: 20px;
+  color: #263238;
+  background: #fff;
+  box-shadow: 0 8px 24px rgba(38, 50, 56, .055);
+}
+
+.home-summary-card .home-eyebrow,
+.home-summary-card .text-muted {
+  color: #748087 !important;
+}
+
+.home-closed-badge {
+  padding: .45rem .7rem;
+}
+
+.home-amount-label {
+  color: #68767d;
+  font-size: .9rem;
+}
+
+.home-amount {
+  color: #33464b;
+  font-size: clamp(2rem, 6vw, 3rem);
+  font-weight: 650;
+  letter-spacing: -.04em;
+  line-height: 1.1;
+}
+
+.home-summary-meta {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: .45rem 1rem;
+  max-width: 330px;
+  color: #748087;
+  font-size: .9rem;
+}
+
+.home-summary-meta strong {
+  color: #35464b;
+  text-align: right;
+}
+
+.home-summary-card .btn-light {
+  border-color: #d7dfe1;
+  background: #fff;
+  color: #40575d;
+}
+
+.home-summary-card .btn-light:hover {
+  border-color: #a9c5c6;
+  background: #f5f9f9;
+  color: #31484d;
+}
+
+.home-notice-card {
+  border: 1px solid #e8e4d8;
+  border-radius: 20px;
+  background: #fffefa;
+  box-shadow: 0 8px 24px rgba(52, 48, 34, .05);
+}
+
+.home-notice-heading {
+  display: flex;
+  align-items: center;
+  gap: .65rem;
+  color: #454236;
+}
+
+.home-notice-heading > span {
+  color: #b98531;
+  font-size: 1.3rem;
+}
+
+.home-notice-content {
+  padding: 1rem;
+  border-left: 3px solid #d4a348;
+  border-radius: 0 8px 8px 0;
+  background: #f8f2e7;
+  color: #514936;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.home-notice-editor summary {
+  color: #52646a;
+  cursor: pointer;
+  font-size: .9rem;
+  font-weight: 600;
+}
+
+.home-history .row {
+  --bs-gutter-y: 1rem;
+}
+
+@media (max-width: 575.98px) {
+  .home-content {
+    padding-left: 16px;
+    padding-right: 16px;
+  }
+
+  .home-summary-card .card-body,
+  .home-notice-card .card-body {
+    padding: 1.25rem !important;
+  }
+}

@@ -31,7 +31,7 @@ const AppRoutes = () => {
         if (!authenticated) {
             return <Navigate to="/login"></Navigate>
         }
-        if (String(user?.autorization) === '0') {
+        if (String(user?.autorization) === '0' && user?.isSuperUser !== true) {
             return <section><AppNavBar /><Alert variant="warning" className="m-3">Seu cadastro aguarda aprovação do síndico para acessar as informações do condomínio.</Alert></section>;
         }
         return children;
@@ -69,7 +69,7 @@ const AppRoutes = () => {
                             <Admin />
                         </Private>}
                     />
-                    <Route path="reports" element={
+                    <Route path="/reports" element={
                         <Private>
                             <Reports />
                         </Private>}

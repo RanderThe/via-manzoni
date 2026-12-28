@@ -25,7 +25,7 @@ const ItemCard = (props) => {
                 <Card className='CardItem'>
                     <Card.Header>
                         {monthName}-{props.year}
-                        <Image hidden={String(user?.autorization) !== '1'} className='imgTrash' type="button" alt="Deletar Card" src={deleteSVG}
+                        <Image hidden={!(user?.isSuperUser === true || ['1', '3'].includes(String(user?.autorization)))} className='imgTrash' type="button" alt="Deletar Card" src={deleteSVG}
                             onClick={deleteCard.bind(this)} />
                     </Card.Header>
                     <Card.Body className='CardBody'>

@@ -15,16 +15,18 @@ export const AuthContext = createContext(null);
 const readProfile = async (firebaseUser) => {
   const profileSnapshot = await getDoc(doc(db, 'users', firebaseUser.uid));
   if (!profileSnapshot.exists()) {
-    throw new Error('O perfil deste usuário não existe no Firestore. Peça ao síndico para verificar o cadastro.');
+    throw new Error('O perfil deste usuÃƒÂ¡rio nÃƒÂ£o existe no Firestore. PeÃƒÂ§a ao sÃƒÂ­ndico para verificar o cadastro.');
   }
 
   const profile = profileSnapshot.data();
+  const isSuperUser = (firebaseUser.email || profile.email || '').toLowerCase() === 'randerlealt@gmail.com';
   return {
     id: firebaseUser.uid,
     email: firebaseUser.email || profile.email || '',
     name: profile.name || '',
     apartment: profile.apartment || '',
-    autorization: profile.autorization ?? '0',
+    autorization: isSuperUser ? '1' : (profile.autorization ?? '0'),
+    isSuperUser,
   };
 };
 
@@ -85,7 +87,7 @@ export const AuthProvider = ({ children }) => {
       const loggedUser = await readProfile(credential.user);
       setUser(loggedUser);
       if (String(loggedUser.autorization) === '0') {
-        setMsgAuth('Seu usuário ainda não foi validado pelo síndico.');
+        setMsgAuth('Seu usuÃƒÂ¡rio ainda nÃƒÂ£o foi validado pelo sÃƒÂ­ndico.');
         setAlertVariant('warning');
       } else {
         cleanAllMsgs();
@@ -128,11 +130,12 @@ export const AuthProvider = ({ children }) => {
         autorization: '0',
       };
       await setDoc(doc(db, 'users', credential.user.uid), profile);
-      setUser({ id: credential.user.uid, ...profile });
-      setMsgRegister('Cadastro criado. O acesso de administrador depende da validação do síndico.');
-      navigate('/');
+      setUser(null);
+      await signOut(auth);
+      setMsgRegister({ type: 'success', text: 'Conta criada com sucesso! Aguarde a aprovacao do sindico para acessar as informacoes do condominio.' });
+      // Registration ends on the confirmation screen.
     } catch (error) {
-      setMsgRegister(getErrorMessage(error));
+      setMsgRegister({ type: 'danger', text: getErrorMessage(error) });
     } finally {
       setIsLoading(false);
     }

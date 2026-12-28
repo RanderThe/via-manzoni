@@ -24,6 +24,7 @@ const parseAmount = (value) => {
 const CardDetailRegistration = ({ cardData, createItem, disabled = false }) => {
   const [period, setPeriod] = useState(cardData?.period || '');
   const [dividedBy, setDividedBy] = useState(String(cardData?.dividedBy || 11));
+  const [isClosed, setIsClosed] = useState(cardData?.isClosed === true);
   const [recurringValues, setRecurringValues] = useState({});
   const [descExtra, setDescExtra] = useState('');
   const [valueExtra, setValueExtra] = useState('');
@@ -44,8 +45,30 @@ const CardDetailRegistration = ({ cardData, createItem, disabled = false }) => {
         ...(cardData || emptyFinances()),
         period: period.trim(),
         dividedBy: divisor,
+        isClosed,
       });
     } catch { /* The parent shows the save error. */ }
+  };
+
+  const setMonthClosed = async (nextClosed) => {
+    const divisor = Number(dividedBy);
+    if (!Number.isInteger(divisor) || divisor < 1) {
+      setFormError('Informe uma quantidade de apartamentos válida antes de fechar o mês.');
+      return;
+    }
+    const previous = isClosed;
+    setIsClosed(nextClosed);
+    setFormError('');
+    try {
+      await createItem({
+        ...(cardData || emptyFinances()),
+        period: period.trim(),
+        dividedBy: divisor,
+        isClosed: nextClosed,
+      });
+    } catch {
+      setIsClosed(previous);
+    }
   };
 
   const saveRecurringExpenses = async (event) => {
@@ -112,6 +135,20 @@ const CardDetailRegistration = ({ cardData, createItem, disabled = false }) => {
     } catch { /* The parent shows the save error. */ }
   };
 
+  if (cardData?.isClosed === true) {
+    return (
+      <div className="CardDetailRegistration">
+        <Container fluid>
+          <Alert variant="success" className="mb-0 d-flex flex-wrap justify-content-between align-items-center gap-3">
+            <span><strong>Mês fechado.</strong> Os lançamentos estão bloqueados e o valor deste mês já pode aparecer na página inicial.</span>
+            <Button size="sm" variant="outline-success" disabled={disabled} onClick={() => setMonthClosed(false)}>Reabrir mês</Button>
+          </Alert>
+          {formError && <Alert variant="danger" className="mt-3 mb-0">{formError}</Alert>}
+        </Container>
+      </div>
+    );
+  }
+
   return (
     <div className="CardDetailRegistration">
       <Container fluid>
@@ -126,10 +163,14 @@ const CardDetailRegistration = ({ cardData, createItem, disabled = false }) => {
               <Form.Label>Dividir por quantos apartamentos?</Form.Label>
               <Form.Control type="number" min="1" max="1000" step="1" value={dividedBy} onChange={(event) => setDividedBy(event.target.value)} required />
             </Col>
-            <Col xs={6} md={2}>
+            <Col xs={12} md={2}>
               <Button type="submit" disabled={disabled} className="w-100">Salvar resumo</Button>
             </Col>
           </Row>
+          <div className="mt-3">
+            <Form.Check type="switch" id="close-condo-month" label="Marcar este mês como fechado" checked={isClosed} disabled={disabled} onChange={(event) => setMonthClosed(event.target.checked)} />
+            <Form.Text>Ao ativar, o fecho é gravado imediatamente e os lançamentos ficam bloqueados. O valor por apartamento será calculado pelas despesas.</Form.Text>
+          </div>
         </Form>
 
         <Form onSubmit={saveRecurringExpenses} className="mb-3">

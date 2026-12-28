@@ -1,75 +1,23 @@
-@media all and (min-width: 480px) {
-
-    .SignUp {
-      padding: 20px 0;
-    }
-  
-    .SignUp form {
-      margin: 0 auto;
-      max-width: 320px;
-      margin-right: 20px auto; 
-      margin-left: 20px auto;
-      margin-top: 0px auto;
-      margin-bottom: 0px auto;
-    }
-  
-    .auth-wrapper .form-control:focus {
-      border-color: #167bff;
-      box-shadow: none;
-    }
-  
-    .auth-wrapper h3 {
-      text-align: center;
-      margin: 0;
-      line-height: 1;
-      padding-bottom: 20px;
-    }
-  
-    body,
-    html,
-    .App,
-    #root,
-    .auth-wrapper {
-      width: 100%;
-      height: 100%;
-    }
-  
-    .navbar-light {
-      background-color: #ffffff;
-      box-shadow: 0px 14px 80px rgba(34, 35, 58, 0.2);
-    }
-  
-    .auth-wrapper {
-      display: flex;
-      justify-content: center;
-      flex-direction: column;
-      text-align: left;
-    }
-  
-    .auth-inner {
-      width: 450px;
-      margin: auto;
-      background: #ffffff;
-      box-shadow: 0px 14px 80px rgba(34, 35, 58, 0.2);
-      padding: 40px 55px 45px 55px;
-      border-radius: 15px;
-      transition: all .3s;
-    }
-  
-    .custom-control-label {
-      font-weight: 400;
-    }
-  
-    .forgot-password,
-    .forgot-password a {
-      text-align: right;
-      font-size: 13px;
-      padding-top: 10px;
-      color: #7f7d7d;
-      margin: 0;
-    }
-  
-    .forgot-password a {
-      color: #167bff;
-    }
-  }
+﻿.SignUp {
+  min-height: 100dvh;
+  padding: clamp(20px, 5vw, 48px) 16px;
+  display: grid;
+  place-items: center;
+  background: #f5f7f8;
+}
+.SignUp form, .signup-success {
+  width: min(100%, 440px);
+  padding: clamp(24px, 6vw, 40px);
+  background: #fff;
+  border: 1px solid #e5e9ec;
+  border-radius: 18px;
+  box-shadow: 0 12px 36px rgba(34, 48, 56, .09);
+}
+.SignUp h2 { text-align: center; margin-bottom: 24px; font-weight: 650; }
+.SignUp .form-control, .SignUp .form-select { min-height: 48px; }
+.SignUp .forgot-password { margin: 18px 0 0; text-align: center; font-size: .9rem; color: #68747b; }
+.signup-success { text-align: center; }
+.signup-success h1 { font-size: clamp(1.5rem, 5vw, 2rem); margin: 14px 0 10px; }
+.signup-success p { color: #5c6970; line-height: 1.55; margin-bottom: 24px; }
+.signup-success-mark { display: grid; place-items: center; width: 58px; height: 58px; margin: auto; border-radius: 50%; background: #e4f5ed; color: #198754; font-size: 2rem; }
+@media (max-width: 480px) { .SignUp { align-items: start; padding-top: 24px; } }

@@ -1,11 +1,11 @@
 import React, { useContext, useEffect, useMemo, useState } from 'react';
-import { Alert, Button, Col, Row, Table } from 'react-bootstrap';
+import { Alert, Badge, Button, Col, Row, Table } from 'react-bootstrap';
 import { useNavigate, useParams } from 'react-router-dom';
 import AppNavBar from '../../components/AppNavBar/AppNavBar';
 import CardDetailRegistration from '../../components/CardDetailRegistration/CardDetailRegistration';
 import Loading from '../../components/Loading/Loading';
 import { AuthContext } from '../../context/authContext';
-import { getCollection, getDocByIDFirebase, postDoc, replaceDoc } from '../../api/firebaseRepository';
+import { getCollection, getDocByIDFirebase, postDoc, replaceDoc, updtDoc } from '../../api/firebaseRepository';
 
 const emptyFinances = () => ({ entries: { Condomínio: 0 }, expenses: {} });
 const currency = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
@@ -21,7 +21,7 @@ const CardDetail = () => {
   const { id } = useParams();
   const navigate = useNavigate();
   const { user } = useContext(AuthContext);
-  const isAdmin = String(user?.autorization) === '1';
+  const isAdmin = user?.isSuperUser === true || ['1', '3'].includes(String(user?.autorization));
   const [monthFinances, setMonthFinances] = useState(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
@@ -62,6 +62,10 @@ const CardDetail = () => {
     try {
       if (monthFinances) await replaceDoc('monthFinances', id, nextFinances);
       else await postDoc('monthFinances', id, nextFinances);
+      if ((monthFinances?.isClosed === true) !== (nextFinances.isClosed === true)) {
+        const parsed = parseMonthId(id);
+        await updtDoc('months', id, { ...parsed, idCard: id, isClosed: nextFinances.isClosed === true });
+      }
       setMonthFinances(nextFinances);
     } catch (saveError) {
       setError(saveError.message || 'Não foi possível salvar as finanças.');
@@ -72,7 +76,7 @@ const CardDetail = () => {
   };
 
   const deleteItem = async (description, type) => {
-    if (!isAdmin || !monthFinances?.[type] || !(description in monthFinances[type])) return;
+    if (!isAdmin || monthFinances?.isClosed === true || !monthFinances?.[type] || !(description in monthFinances[type])) return;
     const nextFinances = { ...monthFinances, [type]: { ...monthFinances[type] } };
     delete nextFinances[type][description];
     try { await saveFinances(nextFinances); } catch { /* The page shows the save error. */ }
@@ -82,6 +86,8 @@ const CardDetail = () => {
   const entries = monthFinances?.entries || emptyFinances().entries;
   const totalExpenses = useMemo(() => Object.values(expenses).reduce((sum, value) => sum + Math.round((Number(value) || 0) * 100), 0) / 100, [expenses]);
   const dividedBy = Number(monthFinances?.dividedBy) > 0 ? Number(monthFinances.dividedBy) : 11;
+  const isClosed = monthFinances?.isClosed === true;
+  const canEdit = isAdmin && !isClosed;
   const currentMonthIndex = months.findIndex((month) => (month.idCard || month.id) === id);
   const currentMonth = currentMonthIndex >= 0 ? months[currentMonthIndex] : parseMonthId(id);
   const previousMonth = currentMonthIndex > 0 ? months[currentMonthIndex - 1] : null;
@@ -106,6 +112,7 @@ const CardDetail = () => {
         >←</Button>
         <div className="text-center">
           <h1 className="h3 mb-0">{monthTitle}</h1>
+          {isClosed && <Badge bg="success" className="mt-2">Mês fechado</Badge>}
           {monthFinances?.period && <p className="text-muted mb-0">{monthFinances.period}</p>}
         </div>
         <Button
@@ -136,27 +143,27 @@ const CardDetail = () => {
         <Row>
           <Col>
             <Table striped responsive>
-              <thead><tr><th>Despesas</th><th className="text-end">Valor</th>{isAdmin && <th />}</tr></thead>
+              <thead><tr><th>Despesas</th><th className="text-end">Valor</th>{canEdit && <th />}</tr></thead>
               <tbody style={{ background: '#E3A4AD' }}>
                 {Object.entries(expenses).map(([description, amount]) => (
                   <tr key={description}>
                     <td>{description}</td><td className="text-end">{formatMoney(amount)}</td>
-                    {isAdmin && <td className="text-end"><button type="button" className="btn btn-link" disabled={isSaving} onClick={() => deleteItem(description, 'expenses')}>Excluir</button></td>}
+                    {canEdit && <td className="text-end"><button type="button" className="btn btn-link" disabled={isSaving} onClick={() => deleteItem(description, 'expenses')}>Excluir</button></td>}
                   </tr>
                 ))}
-                {Object.keys(expenses).length === 0 && <tr><td colSpan={isAdmin ? 3 : 2} className="text-center">Nenhuma despesa registrada.</td></tr>}
-                <tr className="fw-bold"><td>Total</td><td className="text-end">{formatMoney(totalExpenses)}</td>{isAdmin && <td />}</tr>
+                {Object.keys(expenses).length === 0 && <tr><td colSpan={canEdit ? 3 : 2} className="text-center">Nenhuma despesa registrada.</td></tr>}
+                <tr className="fw-bold"><td>Total</td><td className="text-end">{formatMoney(totalExpenses)}</td>{canEdit && <td />}</tr>
               </tbody>
             </Table>
           </Col>
           <Col>
             <Table striped responsive>
-              <thead><tr><th>Entradas</th><th className="text-end">Valor</th>{isAdmin && <th />}</tr></thead>
+              <thead><tr><th>Entradas</th><th className="text-end">Valor</th>{canEdit && <th />}</tr></thead>
               <tbody style={{ background: '#B2D9F0' }}>
                 {Object.entries(entries).map(([description, amount]) => (
                   <tr key={description}>
                     <td>{description}</td><td className="text-end">{formatMoney(amount)}</td>
-                    {isAdmin && description !== 'Condomínio' && <td className="text-end"><button type="button" className="btn btn-link" disabled={isSaving} onClick={() => deleteItem(description, 'entries')}>Excluir</button></td>}
+                    {canEdit && description !== 'Condomínio' && <td className="text-end"><button type="button" className="btn btn-link" disabled={isSaving} onClick={() => deleteItem(description, 'entries')}>Excluir</button></td>}
                   </tr>
                 ))}
               </tbody>

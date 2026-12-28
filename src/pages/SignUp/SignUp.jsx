@@ -6,7 +6,7 @@ import { AuthContext } from '../../context/authContext';
 
 export default function SignUp() {
 
-    const { register, msgRegister } = useContext(AuthContext);
+    const { register, msgRegister, isLoading } = useContext(AuthContext);
     const [email, setEmail] = useState("");
     const [password, setPassword] = useState("");
     const [confirmPassword, setconfirmPassword] = useState("");
@@ -24,12 +24,16 @@ export default function SignUp() {
     }
 
     return (
-        <div style={{
-            "paddingRight": "20px",
-            "paddingLeft": "20px"
-        }}
-            id="signUp"
-            className="SignUp">
+        <div id="signUp" className="SignUp">
+
+            {msgRegister?.type === 'success' ? (
+                <section className="signup-success" role="status">
+                    <div className="signup-success-mark" aria-hidden="true">&#10003;</div>
+                    <h1>Conta criada com sucesso!</h1>
+                    <p>{msgRegister.text}</p>
+                    <Button as={Link} to="/login" size="lg">Ir para o login</Button>
+                </section>
+            ) : (
 
             <Form onSubmit={handleSubmit}>
                 <h2 style={{
@@ -99,18 +103,19 @@ export default function SignUp() {
                         />
                     </Form.Group>
                 </div>
-                <Alert show={msgRegister} variant="danger">
-                    {msgRegister}
+                <Alert show={!!msgRegister} variant={msgRegister?.type || 'danger'}>
+                    {msgRegister?.text}
                 </Alert>
                 <div className="d-grid">
-                    <Button block="true" size="lg" type="submit" disabled={!validateForm()}>
-                        Registrar
+                    <Button size="lg" type="submit" disabled={!validateForm() || isLoading}>
+                        {isLoading ? 'Criando contaâ€¦' : 'Criar conta'}
                     </Button>
                 </div>
                 <p className="forgot-password text-right">Já possui cadastro ?
                     <Link to="/login"> Entrar!</Link>
                 </p>
             </Form>
+            )}
         </div>
     );
 }

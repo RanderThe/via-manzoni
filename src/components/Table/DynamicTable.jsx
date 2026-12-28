@@ -9,11 +9,11 @@ const DynamicTable = (props) => {
     const { user } = useContext(AuthContext);
 
     const _deleteCard = (data,type) => {
-        if(data!="Energia" && data!="Água" && data!= "Condomínio Externo" && data!="Condomínio"){
+        if(data!="Energia" && data!="Ãgua" && data!= "CondomÃ­nio Externo" && data!="CondomÃ­nio"){
             props.deleteItem(data,type);
         }
         else{
-            alert("Você não pode deletar um valor recorrente!");
+            alert("VocÃª nÃ£o pode deletar um valor recorrente!");
         }
 
     };
@@ -27,7 +27,7 @@ const DynamicTable = (props) => {
                         {Object.keys(props.collectionHead).map((key, index) => (
                             <th key={key}>{props.collectionHead[index]}</th>
                         ))}
-                        <th hidden={String(user?.autorization) !== '1'}>
+                        <th hidden={!(user?.isSuperUser === true || ['1', '3'].includes(String(user?.autorization)))}>
                             X
                         </th>
                     </tr>
@@ -38,7 +38,7 @@ const DynamicTable = (props) => {
                             <td>{key}</td>
                             <td>R${props.collectionData[key]}</td>
                             <td>
-                                <Image hidden={String(user?.autorization) !== '1'} className='imgDelete' 
+                                <Image hidden={!(user?.isSuperUser === true || ['1', '3'].includes(String(user?.autorization)))} className='imgDelete'
                                 type="button" alt="Deletar Card" src={deleteSVG}
                                 onClick={() =>_deleteCard(key,props.type)} />
                             </td>
