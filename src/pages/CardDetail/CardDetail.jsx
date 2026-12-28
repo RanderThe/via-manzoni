@@ -1,11 +1,12 @@
 import React, { useContext, useEffect, useMemo, useState } from 'react';
-import { Alert, Badge, Button, Col, Row, Table } from 'react-bootstrap';
+import { Alert, Badge, Button, Col, Row, Spinner, Table } from 'react-bootstrap';
 import { useNavigate, useParams } from 'react-router-dom';
 import AppNavBar from '../../components/AppNavBar/AppNavBar';
 import CardDetailRegistration from '../../components/CardDetailRegistration/CardDetailRegistration';
 import Loading from '../../components/Loading/Loading';
 import { AuthContext } from '../../context/authContext';
 import { getCollection, getDocByIDFirebase, postDoc, replaceDoc, updtDoc } from '../../api/firebaseRepository';
+import { createMonthlyReportPdf } from '../../utils/monthlyReportPdf';
 
 const emptyFinances = () => ({ entries: { Condomínio: 0 }, expenses: {} });
 const currency = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
@@ -26,17 +27,30 @@ const CardDetail = () => {
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState('');
+  const [shareMessage, setShareMessage] = useState('');
+  const [isSharingReport, setIsSharingReport] = useState(false);
   const [months, setMonths] = useState([]);
+  const [historyFinances, setHistoryFinances] = useState([]);
+  const [historyLoading, setHistoryLoading] = useState(true);
+  const [downloadPdf, setDownloadPdf] = useState(null);
 
   useEffect(() => {
     let active = true;
-    getCollection('months')
-      .then((items) => {
-        if (active) setMonths(items.sort((a, b) => Number(a.year) - Number(b.year) || Number(a.month) - Number(b.month)));
+    Promise.allSettled([getCollection('months'), getCollection('monthFinances')])
+      .then(([monthResult, financeResult]) => {
+        if (!active) return;
+        if (monthResult.status === 'fulfilled') {
+          setMonths(monthResult.value.sort((a, b) => Number(a.year) - Number(b.year) || Number(a.month) - Number(b.month)));
+        }
+        if (financeResult.status === 'fulfilled') setHistoryFinances(financeResult.value);
       })
-      .catch(() => { if (active) setMonths([]); });
+      .finally(() => { if (active) setHistoryLoading(false); });
     return () => { active = false; };
   }, []);
+
+  useEffect(() => () => {
+    if (downloadPdf?.url) URL.revokeObjectURL(downloadPdf.url);
+  }, [downloadPdf]);
 
   useEffect(() => {
     let active = true;
@@ -82,6 +96,42 @@ const CardDetail = () => {
     try { await saveFinances(nextFinances); } catch { /* The page shows the save error. */ }
   };
 
+  const downloadMonthlyReport = () => {
+    try {
+      const pdf = createMonthlyReportPdf({ month: currentMonth, finance: monthFinances, finances: historyFinances });
+      const fileName = `via-manzoni-relatorio-${currentMonth.year}-${String(currentMonth.month).padStart(2, '0')}.pdf`;
+      const url = URL.createObjectURL(pdf);
+      setDownloadPdf({ url, fileName });
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = fileName;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      setShareMessage('Se o download n\u00e3o come\u00e7ar, clique no bot\u00e3o abaixo e anexe o PDF no WhatsApp ou no e-mail.');
+    } catch (downloadError) {
+      setShareMessage(downloadError.message || 'N\u00e3o foi poss\u00edvel gerar o PDF.');
+    }
+  };
+
+  const shareMonthlyReport = async () => {
+    setIsSharingReport(true);
+    setShareMessage('');
+    try {
+      const pdf = createMonthlyReportPdf({ month: currentMonth, finance: monthFinances, finances: historyFinances });
+      const fileName = `via-manzoni-relatorio-${currentMonth.year}-${String(currentMonth.month).padStart(2, '0')}.pdf`;
+      const file = new File([pdf], fileName, { type: 'application/pdf' });
+      if (navigator.share && navigator.canShare?.({ files: [file] })) {
+        await navigator.share({ files: [file], title: `Relat\u00f3rio Via Manzoni - ${monthTitle}`, text: `Presta\u00e7\u00e3o de contas de ${monthTitle}.` });
+      } else {
+        downloadMonthlyReport();
+      }
+    } catch (shareError) {
+      if (shareError?.name !== 'AbortError') setShareMessage(shareError.message || 'N\u00e3o foi poss\u00edvel gerar ou compartilhar o PDF.');
+    } finally {
+      setIsSharingReport(false);
+    }
+  };
   const expenses = monthFinances?.expenses || {};
   const entries = monthFinances?.entries || emptyFinances().entries;
   const totalExpenses = useMemo(() => Object.values(expenses).reduce((sum, value) => sum + Math.round((Number(value) || 0) * 100), 0) / 100, [expenses]);
@@ -114,6 +164,12 @@ const CardDetail = () => {
           <h1 className="h3 mb-0">{monthTitle}</h1>
           {isClosed && <Badge bg="success" className="mt-2">Mês fechado</Badge>}
           {monthFinances?.period && <p className="text-muted mb-0">{monthFinances.period}</p>}
+          {isClosed && <div className="d-flex justify-content-center flex-wrap gap-2 mt-2">
+            <Button size="sm" variant="outline-secondary" disabled={isSharingReport || historyLoading} onClick={shareMonthlyReport}>
+              {isSharingReport || historyLoading ? <><Spinner size="sm" className="me-2" />Preparando PDF...</> : 'Compartilhar PDF'}
+            </Button>
+            <Button size="sm" variant="outline-primary" disabled={historyLoading} onClick={downloadMonthlyReport}>Baixar PDF</Button>
+          </div>}
         </div>
         <Button
           variant="outline-secondary"
@@ -123,6 +179,10 @@ const CardDetail = () => {
           onClick={() => navigate(`/cardDetail/${nextMonth.idCard || nextMonth.id}`)}
         >→</Button>
       </header>
+      {shareMessage && <Alert variant="info" className="container" dismissible onClose={() => setShareMessage('')}>
+        {shareMessage}
+        {downloadPdf && <div className="mt-2"><Button size="sm" variant="outline-primary" href={downloadPdf.url} download={downloadPdf.fileName}>Baixar PDF</Button></div>}
+      </Alert>}
       {isAdmin && (
         <CardDetailRegistration
           key={id}
