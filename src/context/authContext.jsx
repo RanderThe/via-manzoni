@@ -1,129 +1,158 @@
-import React, { createContext, useState, useEffect } from "react";
-import { useNavigate } from "react-router-dom";
-import { getAuth, signInWithEmailAndPassword, sendPasswordResetEmail, createUserWithEmailAndPassword } from "firebase/auth";
-import { getDocByIDFirebase } from '../api/firebaseRepository';
-import { doc, setDoc, getFirestore } from "firebase/firestore";
-import firebaseConfig from "../api/firebaseConfig";
-import { initializeApp } from 'firebase/app';
+import React, { createContext, useEffect, useMemo, useState } from 'react';
+import {
+  createUserWithEmailAndPassword,
+  onAuthStateChanged,
+  sendPasswordResetEmail,
+  signInWithEmailAndPassword,
+  signOut,
+} from 'firebase/auth';
+import { doc, getDoc, setDoc } from 'firebase/firestore';
+import { useNavigate } from 'react-router-dom';
+import { auth, db } from '../api/firebase';
 
-export const AuthContext = createContext();
+export const AuthContext = createContext(null);
+
+const readProfile = async (firebaseUser) => {
+  const profileSnapshot = await getDoc(doc(db, 'users', firebaseUser.uid));
+  if (!profileSnapshot.exists()) {
+    throw new Error('O perfil deste usuário não existe no Firestore. Peça ao síndico para verificar o cadastro.');
+  }
+
+  const profile = profileSnapshot.data();
+  return {
+    id: firebaseUser.uid,
+    email: firebaseUser.email || profile.email || '',
+    name: profile.name || '',
+    apartment: profile.apartment || '',
+    autorization: profile.autorization ?? '0',
+  };
+};
+
+const getErrorMessage = (error) => {
+  const messages = {
+    'auth/invalid-credential': 'E-mail ou senha incorretos.',
+    'auth/user-not-found': 'E-mail ou senha incorretos.',
+    'auth/wrong-password': 'E-mail ou senha incorretos.',
+    'auth/email-already-in-use': 'Este e-mail já possui cadastro.',
+    'auth/weak-password': 'A senha precisa ter pelo menos 6 caracteres.',
+    'auth/invalid-email': 'Informe um endereço de e-mail válido.',
+    'auth/too-many-requests': 'Muitas tentativas. Aguarde e tente novamente.',
+  };
+  return messages[error?.code] || error?.message || 'Não foi possível concluir a operação.';
+};
 
 export const AuthProvider = ({ children }) => {
+  const navigate = useNavigate();
+  const [user, setUser] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [isLoading, setIsLoading] = useState(false);
+  const [msgAuth, setMsgAuth] = useState(null);
+  const [msgResetPassStatus, setMsgResetPassStatus] = useState(null);
+  const [msgResetPass, setMsgResetPass] = useState(null);
+  const [msgRegister, setMsgRegister] = useState(null);
+  const [alertVariant, setAlertVariant] = useState('danger');
 
-    const navigate = useNavigate();
+  useEffect(() => onAuthStateChanged(auth, async (firebaseUser) => {
+    if (!firebaseUser) {
+      setUser(null);
+      setLoading(false);
+      return;
+    }
 
-    const [user, setUser] = useState(null);
-    const [loading, setLoading] = useState(true);
-    const [isLoading, setIsLoading] = useState(false);
-    const [msgAuth, setMsgAuth] = useState(null);
-    const [msgResetPassStatus, setMsgResetPassStatus] = useState(null);
-    const [msgResetPass, setMsgResetPass] = useState(null);
-    const [msgRegister, setMsgRegister] = useState(null);
-    const [alertVariant, setAlertVariant] = useState();
+    try {
+      setUser(await readProfile(firebaseUser));
+    } catch (error) {
+      setUser(null);
+      setMsgAuth(getErrorMessage(error));
+      setAlertVariant('danger');
+    } finally {
+      setLoading(false);
+    }
+  }), []);
 
-    useEffect(() => {
-        const recoveredUser = localStorage.getItem('user');
-        if (recoveredUser) {
-            setUser(JSON.parse(recoveredUser));
-        }
-        setLoading(false);
-    }, []);
+  const cleanAllMsgs = () => {
+    setMsgAuth(null);
+    setMsgResetPass(null);
+    setMsgRegister(null);
+    setMsgResetPassStatus(null);
+  };
 
+  const login = async (email, password) => {
+    setIsLoading(true);
+    setMsgAuth(null);
+    try {
+      const credential = await signInWithEmailAndPassword(auth, email.trim(), password);
+      const loggedUser = await readProfile(credential.user);
+      setUser(loggedUser);
+      if (String(loggedUser.autorization) === '0') {
+        setMsgAuth('Seu usuário ainda não foi validado pelo síndico.');
+        setAlertVariant('warning');
+      } else {
+        cleanAllMsgs();
+      }
+      navigate('/');
+    } catch (error) {
+      setMsgAuth(getErrorMessage(error));
+      setAlertVariant('danger');
+    } finally {
+      setIsLoading(false);
+    }
+  };
 
-    const auth = getAuth();
-    const login = (email, password) => {
-        //create session
-        signInWithEmailAndPassword(auth, email, password)
-            .then((userCredential) => {
-                setIsLoading(true);
-                getDocByIDFirebase("users", userCredential.user.uid)
-                    .then(userSave => {
-                        // Signed in 
-                        const loggedUser = {
-                            id: userCredential.user.uid,
-                            email,
-                            name: userSave.name,
-                            apartment: userSave.apartment,
-                            autorization: userSave.autorization
-                        };
+  const logout = async () => {
+    await signOut(auth);
+    setUser(null);
+    navigate('/login');
+  };
 
-                        localStorage.setItem("user", JSON.stringify(loggedUser));
-                        setUser(loggedUser);
-                        if (loggedUser.autorization === 0 || loggedUser.autorization === 'undefined') {
-                            setMsgAuth("Seu usuário ainda não foi válidado pelo síndico!");
-                            setAlertVariant("warning");
-                        }
-                        else{
-                            navigate("/");
-                            cleanAllMsgs();
-                        }
-                        setIsLoading(false);
-                    });
-            })
-            .catch((error) => {
-                const errorCode = error.code;
-                const errorMessage = error.message;
-                setMsgAuth(errorMessage);
-                setAlertVariant("danger");
-            });
-    };
+  const resetPassword = async (email) => {
+    try {
+      await sendPasswordResetEmail(auth, email.trim());
+      setMsgResetPass('Enviamos um e-mail para redefinir sua senha. Verifique também o spam e a lixeira.');
+      setMsgResetPassStatus('success');
+    } catch (error) {
+      setMsgResetPass(getErrorMessage(error));
+      setMsgResetPassStatus('danger');
+    }
+  };
 
-    const logout = () => {
-        localStorage.removeItem('user');
-        setUser(null);
-        navigate("/login");
-    };
+  const register = async (email, password, name, apartment) => {
+    setIsLoading(true);
+    setMsgRegister(null);
+    try {
+      const credential = await createUserWithEmailAndPassword(auth, email.trim(), password);
+      const profile = {
+        name: name.trim(),
+        email: email.trim(),
+        apartment,
+        autorization: '0',
+      };
+      await setDoc(doc(db, 'users', credential.user.uid), profile);
+      setUser({ id: credential.user.uid, ...profile });
+      setMsgRegister('Cadastro criado. O acesso de administrador depende da validação do síndico.');
+      navigate('/');
+    } catch (error) {
+      setMsgRegister(getErrorMessage(error));
+    } finally {
+      setIsLoading(false);
+    }
+  };
 
-    const resetPassword = (email) => {
-        sendPasswordResetEmail(auth, email)
-            .then(() => {
-                setMsgResetPass("Um e-mail foi enviado com a recuperação da senha. Verifique também na caixa de SPAM e Lixeira");
-                setMsgResetPassStatus("success");
-            })
-            .catch((error) => {
-                const errorCode = error.code;
-                const errorMessage = error.message;
-                setMsgResetPass(errorMessage);
-                setMsgResetPassStatus("danger");
-                // ..
-            });
-    };
+  const value = useMemo(() => ({
+    authenticated: !!user,
+    user,
+    login,
+    isLoading,
+    logout,
+    resetPassword,
+    register,
+    loading,
+    msgAuth,
+    msgRegister,
+    msgResetPassStatus,
+    msgResetPass,
+    alertVariant,
+  }), [user, isLoading, loading, msgAuth, msgRegister, msgResetPassStatus, msgResetPass, alertVariant]);
 
-    const register = (email, password, name, apartament) => {
-        createUserWithEmailAndPassword(auth, email, password)
-            .then((userCredential) => {
-                // Signed in 
-                const user = userCredential.user;
-                setMsgRegister("Usuario criado : " + user.email);
-                const app = initializeApp(firebaseConfig);
-                const db = getFirestore(app);
-                const resultado = setDoc(doc(db, "users", user.uid), {
-                    name: name,
-                    email: email,
-                    apartment: apartament,
-                    autorization: "0"
-                }).catch((error) => {
-                    setMsgRegister(error);
-                });
-            })
-            .catch((error) => {
-                const errorCode = error.code;
-                const errorMessage = error.message;
-                setMsgRegister(errorMessage);
-            });
-    };
-
-    const cleanAllMsgs = () => {
-        setMsgAuth(null);
-        setMsgResetPass(null);
-        setMsgRegister(null);
-        setMsgResetPassStatus(null);
-    };
-
-    return (
-        <AuthContext.Provider
-            value={{ authenticated: !!user, user, login,isLoading, logout, resetPassword, register, loading, msgAuth, msgRegister, msgResetPassStatus, msgResetPass, alertVariant }}>
-            {children}
-        </AuthContext.Provider>
-    )
-}
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+};

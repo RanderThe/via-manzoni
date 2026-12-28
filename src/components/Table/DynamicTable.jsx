@@ -27,7 +27,7 @@ const DynamicTable = (props) => {
                         {Object.keys(props.collectionHead).map((key, index) => (
                             <th key={key}>{props.collectionHead[index]}</th>
                         ))}
-                        <th hidden={user.autorization != 1}>
+                        <th hidden={String(user?.autorization) !== '1'}>
                             X
                         </th>
                     </tr>
@@ -38,7 +38,7 @@ const DynamicTable = (props) => {
                             <td>{key}</td>
                             <td>R${props.collectionData[key]}</td>
                             <td>
-                                <Image hidden={user.autorization != 1} className='imgDelete' 
+                                <Image hidden={String(user?.autorization) !== '1'} className='imgDelete' 
                                 type="button" alt="Deletar Card" src={deleteSVG}
                                 onClick={() =>_deleteCard(key,props.type)} />
                             </td>

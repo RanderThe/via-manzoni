@@ -1,80 +1,46 @@
-import React from "react";
-import { Form, Button } from "react-bootstrap"
-import "./CardRegistrationStyle.css";
-import "../../assets/App.css";
+import React, { useState } from 'react';
+import { Button, Form } from 'react-bootstrap';
+import './CardRegistrationStyle.css';
+import '../../assets/App.css';
 
-const CardRegistration = (props) => {
+const monthOptions = [
+  'Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho',
+  'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro',
+];
 
-    let text = "";
-    let year = "";
-    let month = "";
+const CardRegistration = ({ createCard, disabled = false }) => {
+  const currentYear = new Date().getFullYear();
+  const [month, setMonth] = useState(String(new Date().getMonth() + 1));
+  const [year, setYear] = useState(String(currentYear));
+  const [text, setText] = useState('');
+  const years = Array.from({ length: 20 }, (_, index) => currentYear - 10 + index);
 
-    const years = Array.from(new Array(20), (val, index) => index + 2010);
-    year = new Date().getFullYear();
-    month = new Date().getMonth() + 1;
+  const handleSubmit = async (event) => {
+    event.preventDefault();
+    const created = await createCard(year, month, text);
+    if (created) setText('');
+  };
 
-    //_  =  private
-
-    const _handlerTextChange = (event) => {
-        text = event.target.value;
-    }
-
-    const _handlerMonthChange = (event) => {
-        month = event.target.value;
-    }
-
-    const _handlerYearChange = (event) => {
-        year = event.target.value;
-    }
-
-    const _createCard = (event) => {
-        event.preventDefault();
-        event.stopPropagation();
-        props.createCard(year, month, text);
-        event.target.reset();
-        month = new Date().getMonth() + 1;
-    }
-
-    return (
-        <div style={{ "margin": "10px" }} className="CardRegistration">
-            <Form onSubmit={_createCard.bind(this)}>
-                <Form.Text>Cadastrar um novo mês</Form.Text>
-                <Form.Select
-                    onChange={_handlerMonthChange.bind(this)}
-                    defaultValue={month}>
-                    <option value='1'>Janeiro</option>
-                    <option value='2'>Fevereiro</option>
-                    <option value='3'>Março</option>
-                    <option value='4'>Abril</option>
-                    <option value='5'>Maio</option>
-                    <option value='6'>Junho</option>
-                    <option value='7'>Julho</option>
-                    <option value='8'>Agosto</option>
-                    <option value='9'>Setembro</option>
-                    <option value='10'>Outubro</option>
-                    <option value='11'>Novembro</option>
-                    <option value='12'>Dezembro</option>
-                </Form.Select>
-
-                <Form.Select
-                    onChange={_handlerYearChange.bind(this)}
-                    defaultValue={year}>
-                    {
-                        years.map((year, index) => {
-                            return <option key={`year${index}`} value={year}>{year}</option>
-                        })
-                    }
-                </Form.Select>
-                <Form.Text>Gostaria de relatar algum fato relevante ?</Form.Text>
-                <Form.Group size="lg">
-                    <Form.Control as="textarea" rows={2} placeholder="Escreva sua nota..." onChange={_handlerTextChange.bind(this)} />
-                </Form.Group>
-                <div className="centerButton">
-                    <Button type="submit">Criar Mês</Button>
-                </div>
-            </Form>
-        </div >
-    );
-}
+  return (
+    <div style={{ margin: '10px' }} className="CardRegistration">
+      <Form onSubmit={handleSubmit}>
+        <Form.Text>Cadastrar um novo mês</Form.Text>
+        <Form.Select aria-label="Mês" value={month} onChange={(event) => setMonth(event.target.value)}>
+          {monthOptions.map((monthName, index) => <option key={monthName} value={index + 1}>{monthName}</option>)}
+        </Form.Select>
+        <Form.Select aria-label="Ano" value={year} onChange={(event) => setYear(event.target.value)}>
+          {years.map((optionYear) => <option key={optionYear} value={optionYear}>{optionYear}</option>)}
+        </Form.Select>
+        <Form.Text>Gostaria de relatar algum fato relevante?</Form.Text>
+        <Form.Group size="lg">
+          <Form.Control as="textarea" rows={2} placeholder="Escreva sua nota..." value={text} onChange={(event) => setText(event.target.value)} />
+        </Form.Group>
+        <div className="centerButton">
+          <Button type="submit" disabled={disabled}>Criar mês</Button>
+        </div>
+      </Form>
+    </div>
+  );
+};
 
 export default CardRegistration;

@@ -1,108 +1,171 @@
-import React, { PureComponent, useState, useEffect, useContext, useReducer } from 'react';
-import { useParams } from 'react-router';
-import { Spinner, Row, Col, Form, Container } from "react-bootstrap";
-import CardDetailRegistration from '../../components/CardDetailRegistration/CardDetailRegistration';
+import React, { useContext, useEffect, useMemo, useState } from 'react';
+import { Alert, Button, Col, Row, Table } from 'react-bootstrap';
+import { useNavigate, useParams } from 'react-router-dom';
 import AppNavBar from '../../components/AppNavBar/AppNavBar';
-import { getDocByIDFirebase, postDoc, updtDoc } from '../../api/firebaseRepository';
-import { AuthContext } from "../../context/authContext";
-import "../../assets/App.css";
-import {
-    BarChart,
-    Bar,
-    Cell,
-    Pie,
-    PieChart,
-    Line,
-    LineChart,
-    XAxis,
-    YAxis,
-    CartesianGrid,
-    Tooltip,
-    Legend,
-    ResponsiveContainer
-} from "recharts";
-import DynamicTable from '../../components/Table/DynamicTable';
+import CardDetailRegistration from '../../components/CardDetailRegistration/CardDetailRegistration';
 import Loading from '../../components/Loading/Loading';
+import { AuthContext } from '../../context/authContext';
+import { getCollection, getDocByIDFirebase, postDoc, replaceDoc } from '../../api/firebaseRepository';
+
+const emptyFinances = () => ({ entries: { Condomínio: 0 }, expenses: {} });
+const currency = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
+const formatMoney = (value) => currency.format(Number(value) || 0);
+const monthNames = ['', 'Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
+
+const parseMonthId = (id) => ({
+  month: Number(String(id).slice(0, -4)),
+  year: Number(String(id).slice(-4)),
+});
 
 const CardDetail = () => {
+  const { id } = useParams();
+  const navigate = useNavigate();
+  const { user } = useContext(AuthContext);
+  const isAdmin = String(user?.autorization) === '1';
+  const [monthFinances, setMonthFinances] = useState(null);
+  const [isLoading, setIsLoading] = useState(true);
+  const [isSaving, setIsSaving] = useState(false);
+  const [error, setError] = useState('');
+  const [months, setMonths] = useState([]);
 
-    const { id } = useParams();
-    const [monthFinances, setMonthFinances] = useState();
-    const [isLoading, setIsLoading] = useState(true);
-    const [isLoadingTable, setIsLoadingTable] = useState(true);
-    const { user } = useContext(AuthContext);
-    const [, forceUpdate] = useReducer(x => x + 1, 0);
+  useEffect(() => {
+    let active = true;
+    getCollection('months')
+      .then((items) => {
+        if (active) setMonths(items.sort((a, b) => Number(a.year) - Number(b.year) || Number(a.month) - Number(b.month)));
+      })
+      .catch(() => { if (active) setMonths([]); });
+    return () => { active = false; };
+  }, []);
 
-    const getMonths = async () => {
-        const monthFinance = await getDocByIDFirebase('monthFinances', id);
-        setMonthFinances(monthFinance);
-        setIsLoading(false);
+  useEffect(() => {
+    let active = true;
+    const loadFinances = async () => {
+      setIsLoading(true);
+      setError('');
+      try {
+        const result = await getDocByIDFirebase('monthFinances', id);
+        if (active) setMonthFinances(result);
+      } catch (loadError) {
+        if (active) setError(loadError.message || 'Não foi possível carregar as finanças.');
+      } finally {
+        if (active) setIsLoading(false);
+      }
     };
+    loadFinances();
+    return () => { active = false; };
+  }, [id]);
 
-    useEffect(() => {
-        if (!monthFinances) {
-            getMonths();
-        }
-    }, [monthFinances]);
-
-    const createItem = (object) => {
-        debugger;
-        setIsLoadingTable(true);
-        if (!monthFinances) {
-            postDoc("monthFinances", id, object).then(() => renderTable());
-        }
-        else {
-            updtDoc("monthFinances", id, object).then(() => renderTable());
-        }
-        setIsLoadingTable(false);
-        forceUpdate();
+  const saveFinances = async (nextFinances) => {
+    setIsSaving(true);
+    setError('');
+    try {
+      if (monthFinances) await replaceDoc('monthFinances', id, nextFinances);
+      else await postDoc('monthFinances', id, nextFinances);
+      setMonthFinances(nextFinances);
+    } catch (saveError) {
+      setError(saveError.message || 'Não foi possível salvar as finanças.');
+      throw saveError;
+    } finally {
+      setIsSaving(false);
     }
+  };
 
-    const deleteItem = (object, type) => {
-        delete monthFinances[type][object];
-        updtDoc("monthFinances", id, monthFinances);
-        forceUpdate();
-    }
+  const deleteItem = async (description, type) => {
+    if (!isAdmin || !monthFinances?.[type] || !(description in monthFinances[type])) return;
+    const nextFinances = { ...monthFinances, [type]: { ...monthFinances[type] } };
+    delete nextFinances[type][description];
+    try { await saveFinances(nextFinances); } catch { /* The page shows the save error. */ }
+  };
 
-    const renderTable = () => {
-        var collectionHead = ['Descrição', 'Valor'];
-        if (monthFinances) {
-            debugger;
-            return <div className='centerContent'>
-                <Row>
-                    <Col>
-                        <Form>
-                            <DynamicTable deleteItem={deleteItem.bind(this)} collectionData={monthFinances.expenses} title="Saídas" collectionHead={collectionHead} tableColor="#E3A4AD" type="expenses" />
-                        </Form>
-                    </Col>
-                    <Col>
-                        <Form>
-                            <DynamicTable deleteItem={deleteItem.bind(this)} collectionData={monthFinances.entries} title="Entradas" collectionHead={collectionHead} tableColor="#B2D9F0" type="entries" />
-                        </Form>
-                    </Col>
-                </Row>
-            </div>;
-        } else {
-            return <p className='centerContent'>Nenhum valor cadastrado para o mês!</p>;
-        }
-    }
+  const expenses = monthFinances?.expenses || {};
+  const entries = monthFinances?.entries || emptyFinances().entries;
+  const totalExpenses = useMemo(() => Object.values(expenses).reduce((sum, value) => sum + Math.round((Number(value) || 0) * 100), 0) / 100, [expenses]);
+  const dividedBy = Number(monthFinances?.dividedBy) > 0 ? Number(monthFinances.dividedBy) : 11;
+  const currentMonthIndex = months.findIndex((month) => (month.idCard || month.id) === id);
+  const currentMonth = currentMonthIndex >= 0 ? months[currentMonthIndex] : parseMonthId(id);
+  const previousMonth = currentMonthIndex > 0 ? months[currentMonthIndex - 1] : null;
+  const nextMonth = currentMonthIndex >= 0 && currentMonthIndex < months.length - 1 ? months[currentMonthIndex + 1] : null;
+  const monthTitle = monthNames[Number(currentMonth.month)]
+    ? `${monthNames[Number(currentMonth.month)]} ${currentMonth.year}`
+    : 'Mês';
 
+  if (isLoading) return <Loading msgLoading="Carregando finanças..." />;
 
-    const renderCardDetailRegister = () => {
-        if (user.autorization == 1) {
-            return (<CardDetailRegistration createItem={createItem.bind(this)} cardData={monthFinances}></CardDetailRegistration>);
-        }
-    }
-
-    return (
-        isLoading ? <Loading msgLoading="Carregando finanças..." /> :
-            (<section>
-                <AppNavBar></AppNavBar>
-                {renderCardDetailRegister()}
-                {renderTable()}
-            </section>
-            ));
-}
+  return (
+    <section>
+      <AppNavBar />
+      {error && <Alert variant="danger" className="m-3">{error}</Alert>}
+      <header className="container d-flex align-items-center justify-content-between gap-3 py-3">
+        <Button
+          variant="outline-secondary"
+          aria-label="Ir para o mês anterior"
+          title="Mês anterior"
+          disabled={!previousMonth}
+          onClick={() => navigate(`/cardDetail/${previousMonth.idCard || previousMonth.id}`)}
+        >←</Button>
+        <div className="text-center">
+          <h1 className="h3 mb-0">{monthTitle}</h1>
+          {monthFinances?.period && <p className="text-muted mb-0">{monthFinances.period}</p>}
+        </div>
+        <Button
+          variant="outline-secondary"
+          aria-label="Ir para o próximo mês"
+          title="Próximo mês"
+          disabled={!nextMonth}
+          onClick={() => navigate(`/cardDetail/${nextMonth.idCard || nextMonth.id}`)}
+        >→</Button>
+      </header>
+      {isAdmin && (
+        <CardDetailRegistration
+          key={id}
+          createItem={saveFinances}
+          cardData={monthFinances}
+          disabled={isSaving}
+        />
+      )}
+      <div className="centerContent">
+        <Row className="justify-content-center my-3">
+          <Col xs={12} md={5}>
+            <Alert variant="info" className="text-center mb-0">
+              <strong>Total das despesas: {formatMoney(totalExpenses)}</strong>
+              <div>Dividido por {dividedBy} apartamentos: <strong>{formatMoney(totalExpenses / dividedBy)} por apartamento</strong></div>
+            </Alert>
+          </Col>
+        </Row>
+        <Row>
+          <Col>
+            <Table striped responsive>
+              <thead><tr><th>Despesas</th><th className="text-end">Valor</th>{isAdmin && <th />}</tr></thead>
+              <tbody style={{ background: '#E3A4AD' }}>
+                {Object.entries(expenses).map(([description, amount]) => (
+                  <tr key={description}>
+                    <td>{description}</td><td className="text-end">{formatMoney(amount)}</td>
+                    {isAdmin && <td className="text-end"><button type="button" className="btn btn-link" disabled={isSaving} onClick={() => deleteItem(description, 'expenses')}>Excluir</button></td>}
+                  </tr>
+                ))}
+                {Object.keys(expenses).length === 0 && <tr><td colSpan={isAdmin ? 3 : 2} className="text-center">Nenhuma despesa registrada.</td></tr>}
+                <tr className="fw-bold"><td>Total</td><td className="text-end">{formatMoney(totalExpenses)}</td>{isAdmin && <td />}</tr>
+              </tbody>
+            </Table>
+          </Col>
+          <Col>
+            <Table striped responsive>
+              <thead><tr><th>Entradas</th><th className="text-end">Valor</th>{isAdmin && <th />}</tr></thead>
+              <tbody style={{ background: '#B2D9F0' }}>
+                {Object.entries(entries).map(([description, amount]) => (
+                  <tr key={description}>
+                    <td>{description}</td><td className="text-end">{formatMoney(amount)}</td>
+                    {isAdmin && description !== 'Condomínio' && <td className="text-end"><button type="button" className="btn btn-link" disabled={isSaving} onClick={() => deleteItem(description, 'entries')}>Excluir</button></td>}
+                  </tr>
+                ))}
+              </tbody>
+            </Table>
+          </Col>
+        </Row>
+      </div>
+    </section>
+  );
+};
 
 export default CardDetail;
-

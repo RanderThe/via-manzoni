@@ -1,71 +1,95 @@
-# Getting Started with Create React App
+# Via Manzoni
 
-This project was bootstrapped with [Create React App](https://github.com/facebook/create-react-app).
-Project to manage the condominium Via Manzoni
+Sistema web para gestão do Condomínio Via Manzoni. A aplicação usa React, Vite, Firebase Authentication e Cloud Firestore.
 
-## Available Scripts
+## Requisitos
 
-In the project directory, you can run:
+- Node.js 22.12 ou superior
+- npm
+- Acesso ao projeto Firebase `viamanzoni-5040f`
 
-### `npm start`
+## Preparar o ambiente
 
-Runs the app in the development mode.\
-Open [http://localhost:3000](http://localhost:3000) to view it in your browser.
+No PowerShell, na pasta do projeto:
 
-The page will reload when you make changes.\
-You may also see any lint errors in the console.
+```powershell
+npm ci
+Copy-Item .env.example .env.local
+notepad .env.local
+```
 
-### `npm test`
+Preencha no `.env.local` os valores da configuração da Web App Firebase. Para buscar essa configuração pelo CLI, siga os comandos abaixo. Depois rode:
 
-Launches the test runner in the interactive watch mode.\
-See the section about [running tests](https://facebook.github.io/create-react-app/docs/running-tests) for more information.
+```powershell
+npm run dev
+```
 
-### `npm run build`
+O endereço local é `http://localhost:3000`.
 
-Builds the app for production to the `build` folder.\
-It correctly bundles React in production mode and optimizes the build for the best performance.
+## Conectar o Firebase pelo terminal
 
-The build is minified and the filenames include the hashes.\
-Your app is ready to be deployed!
+Instale e autentique o Firebase CLI:
 
-See the section about [deployment](https://facebook.github.io/create-react-app/docs/deployment) for more information.
+```powershell
+npm install -g firebase-tools
+firebase login
+firebase projects:list
+firebase use --add
+```
 
-### `npm run eject`
+Na seleção do projeto, escolha `viamanzoni-5040f`. O `.firebaserc` deste repositório já aponta o alias `default` para esse projeto.
 
-**Note: this is a one-way operation. Once you `eject`, you can't go back!**
+Liste os apps Web existentes:
 
-If you aren't satisfied with the build tool and configuration choices, you can `eject` at any time. This command will remove the single build dependency from your project.
+```powershell
+firebase apps:list WEB --project viamanzoni-5040f
+```
 
-Instead, it will copy all the configuration files and the transitive dependencies (webpack, Babel, ESLint, etc) right into your project so you have full control over them. All of the commands except `eject` will still work, but they will point to the copied scripts so you can tweak them. At this point you're on your own.
+Se ainda não houver um app Web, crie um:
 
-You don't have to ever use `eject`. The curated feature set is suitable for small and middle deployments, and you shouldn't feel obligated to use this feature. However we understand that this tool wouldn't be useful if you couldn't customize it when you are ready for it.
+```powershell
+firebase apps:create WEB "Via Manzoni" --project viamanzoni-5040f
+```
 
-## Learn More
+Copie o ID do app Web exibido e consulte sua configuração:
 
-You can learn more in the [Create React App documentation](https://facebook.github.io/create-react-app/docs/getting-started).
+```powershell
+$appId = "COLE_AQUI_O_ID_DO_APP_WEB"
+firebase apps:sdkconfig WEB $appId --project viamanzoni-5040f
+```
 
-To learn React, check out the [React documentation](https://reactjs.org/).
+Coloque os campos retornados no `.env.local` com estes nomes:
 
-### Code Splitting
+```dotenv
+VITE_FIREBASE_API_KEY=apiKey
+VITE_FIREBASE_AUTH_DOMAIN=authDomain
+VITE_FIREBASE_PROJECT_ID=viamanzoni-5040f
+VITE_FIREBASE_STORAGE_BUCKET=storageBucket
+VITE_FIREBASE_MESSAGING_SENDER_ID=messagingSenderId
+VITE_FIREBASE_APP_ID=appId
+```
 
-This section has moved here: [https://facebook.github.io/create-react-app/docs/code-splitting](https://facebook.github.io/create-react-app/docs/code-splitting)
+Substitua cada valor de exemplo pelo valor correspondente retornado pelo CLI. O arquivo `.env.local` é ignorado pelo Git.
 
-### Analyzing the Bundle Size
+## Firestore e primeiro administrador
 
-This section has moved here: [https://facebook.github.io/create-react-app/docs/analyzing-the-bundle-size](https://facebook.github.io/create-react-app/docs/analyzing-the-bundle-size)
+As regras em `firestore.rules` permitem que usuários autenticados leiam os meses e as finanças; apenas perfis com `autorization` igual a `1` podem alterar esses dados. Novos cadastros recebem `autorization: "0"`.
 
-### Making a Progressive Web App
+Antes de publicar as regras, confirme no Firestore que existe pelo menos um documento `users/{uid}` de administrador com `autorization` igual a `1` ou `"1"`. O primeiro administrador precisa ser definido pelo Firebase Console; o formulário público de cadastro não concede esse acesso.
 
-This section has moved here: [https://facebook.github.io/create-react-app/docs/making-a-progressive-web-app](https://facebook.github.io/create-react-app/docs/making-a-progressive-web-app)
+## Build e publicação
 
-### Advanced Configuration
+Para gerar e revisar a versão de produção:
 
-This section has moved here: [https://facebook.github.io/create-react-app/docs/advanced-configuration](https://facebook.github.io/create-react-app/docs/advanced-configuration)
+```powershell
+npm run build
+npm run preview
+```
 
-### Deployment
+Para publicar Hosting e regras no projeto selecionado:
 
-This section has moved here: [https://facebook.github.io/create-react-app/docs/deployment](https://facebook.github.io/create-react-app/docs/deployment)
+```powershell
+firebase deploy --only hosting,firestore:rules --project viamanzoni-5040f
+```
 
-### `npm run build` fails to minify
-
-This section has moved here: [https://facebook.github.io/create-react-app/docs/troubleshooting#npm-run-build-fails-to-minify](https://facebook.github.io/create-react-app/docs/troubleshooting#npm-run-build-fails-to-minify)
+Os workflows do GitHub também precisam dos secrets `VITE_FIREBASE_API_KEY`, `VITE_FIREBASE_AUTH_DOMAIN`, `VITE_FIREBASE_STORAGE_BUCKET`, `VITE_FIREBASE_MESSAGING_SENDER_ID` e `VITE_FIREBASE_APP_ID`. O deploy do Firebase Hosting precisa ainda de `FIREBASE_SERVICE_ACCOUNT_VIAMANZONI_5040F`. O deploy do Azure precisa do token já usado pelo workflow.

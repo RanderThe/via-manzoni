@@ -25,13 +25,13 @@ const ItemCard = (props) => {
                 <Card className='CardItem'>
                     <Card.Header>
                         {monthName}-{props.year}
-                        <Image hidden={user.autorization != 1} className='imgTrash' type="button" alt="Deletar Card" src={deleteSVG}
+                        <Image hidden={String(user?.autorization) !== '1'} className='imgTrash' type="button" alt="Deletar Card" src={deleteSVG}
                             onClick={deleteCard.bind(this)} />
                     </Card.Header>
                     <Card.Body className='CardBody'>
                         <Card.Title>{props.year}-{props.month}</Card.Title>
                         <Card.Text ellipsizeMode='tail'>
-                            {`${props.text.substring(50, props.text)}...`}
+                            {(props.text || '').slice(0, 50)}{(props.text || '').length > 50 ? '…' : ''}
                         </Card.Text>
                         <div className="centerButton">
                             <Link to={`../CardDetail/${props.month + '' + props.year}`}>

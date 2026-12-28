@@ -1,47 +1,41 @@
-import { initializeApp } from 'firebase/app';
-import { getFirestore, collection, getDocs } from 'firebase/firestore';
-import firebaseConfig from './firebaseConfig';
-import { doc, getDoc, setDoc, deleteDoc, updateDoc, arrayUnion, arrayRemove } from "firebase/firestore";
+import {
+  collection,
+  deleteDoc,
+  doc,
+  getDoc,
+  getDocs,
+  runTransaction,
+  setDoc,
+} from 'firebase/firestore';
+import { db } from './firebase';
 
-const app = initializeApp(firebaseConfig);
-//const auth = getAuth(app);
-const db = getFirestore(app);
-
-// Get a list of cities from your database
 export const getCollection = async (collectionName) => {
-
-    const collectionResult = collection(db, collectionName);
-    const collectionSnapshot = await getDocs(collectionResult);
-    const collectionList = collectionSnapshot.docs.map(doc => doc.data());
-    return collectionList;
+  const snapshot = await getDocs(collection(db, collectionName));
+  return snapshot.docs.map((item) => ({ ...item.data(), id: item.id }));
 };
-
 
 export const getDocByIDFirebase = async (collectionName, docID) => {
-
-    const docRef = doc(db, collectionName, docID);
-    const docSnap = await getDoc(docRef);
-    const object = docSnap.data();
-
-    if (object) {
-        return object;
-    } else {
-        return null;
-    }
+  const snapshot = await getDoc(doc(db, collectionName, docID));
+  return snapshot.exists() ? snapshot.data() : null;
 };
 
+export const postDoc = (collectionName, docID, object) =>
+  setDoc(doc(db, collectionName, docID), object);
 
-export const postDoc = async (collectionName, docID, object) => {
-    await setDoc(doc(db, collectionName, docID), object);
-};
+export const replaceDoc = (collectionName, docID, object) =>
+  setDoc(doc(db, collectionName, docID), object);
 
+export const createDocIfNotExists = (collectionName, docID, object) =>
+  runTransaction(db, async (transaction) => {
+    const reference = doc(db, collectionName, docID);
+    const snapshot = await transaction.get(reference);
+    if (snapshot.exists()) return false;
+    transaction.set(reference, object);
+    return true;
+  });
 
-export const removeDoc = async (collectionName, docID) => {
-    await deleteDoc(doc(db, collectionName, docID));
-};
+export const removeDoc = (collectionName, docID) =>
+  deleteDoc(doc(db, collectionName, docID));
 
-
-export const updtDoc = async (collectionName, docID, object) => {
-    const washingtonRef = doc(db, collectionName, docID);
-    await setDoc(washingtonRef, object);
-};
+export const updtDoc = (collectionName, docID, object) =>
+  setDoc(doc(db, collectionName, docID), object, { merge: true });

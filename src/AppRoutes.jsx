@@ -15,11 +15,14 @@ import Charts from "./pages/Charts/Charts";
 import { AuthProvider, AuthContext } from "./context/authContext";
 import SignUp from "./pages/SignUp/SignUp";
 import ResetPassword from "./pages/ResetPassword/ResetPassword";
+import Admin from "./pages/Admin/Admin";
+import AppNavBar from "./components/AppNavBar/AppNavBar";
+import { Alert } from "react-bootstrap";
 
 const AppRoutes = () => {
 
     const Private = ({ children }) => {
-        const { authenticated, loading } = useContext(AuthContext);
+        const { authenticated, loading, user } = useContext(AuthContext);
 
         if (loading) {
             return <div className="loading">Carregando...</div>
@@ -28,6 +31,9 @@ const AppRoutes = () => {
         if (!authenticated) {
             return <Navigate to="/login"></Navigate>
         }
+        if (String(user?.autorization) === '0') {
+            return <section><AppNavBar /><Alert variant="warning" className="m-3">Seu cadastro aguarda aprovação do síndico para acessar as informações do condomínio.</Alert></section>;
+        }
         return children;
     }
 
@@ -35,7 +41,7 @@ const AppRoutes = () => {
         <Router>
             <AuthProvider>
                 <Routes>
-                    <Route exact path="/" element={
+                    <Route path="/" element={
                         <Private>
                             <HomePage />
                         </Private>}
@@ -56,6 +62,11 @@ const AppRoutes = () => {
                     <Route path="/charts" element={
                         <Private>
                             <Charts />
+                        </Private>}
+                    />
+                    <Route path="/admin" element={
+                        <Private>
+                            <Admin />
                         </Private>}
                     />
                     <Route path="reports" element={
